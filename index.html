@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Голосовые карточки — Unit 2 + Unit 4</title>
+<style>
+  :root{
+    --bg:#0f1117; --card:#181b26; --card2:#1f2333; --line:#2a2f42;
+    --text:#e8eaf2; --muted:#9aa0b5; --accent:#7c9cff;
+    --ok:#57d9a3; --bad:#ff6b6b; --ru:#ffd166;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    padding:24px 16px 60px;
+  }
+  .wrap{max-width:640px;width:100%}
+  header{text-align:center;margin-bottom:20px}
+  h1{font-size:24px;font-weight:800}
+  header p{color:var(--muted);font-size:14px;margin-top:6px}
+  .bar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0}
+  .chip{
+    background:var(--card2);border:1px solid var(--line);color:var(--muted);
+    padding:7px 16px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;
+  }
+  .chip.on{background:var(--accent);color:#0b0e16;border-color:var(--accent)}
+  .stats{
+    display:flex;justify-content:center;gap:18px;color:var(--muted);
+    font-size:13px;margin-bottom:18px;
+  }
+  .stats b{color:var(--text)}
+  .stats .ok{color:var(--ok)} .stats .bad{color:var(--bad)}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:20px;
+    padding:44px 28px;text-align:center;min-height:220px;
+    display:flex;flex-direction:column;justify-content:center;gap:10px;
+    transition:border-color .2s;
+  }
+  .card.good{border-color:var(--ok)} .card.poor{border-color:var(--bad)}
+  .unit{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+  .ru{font-size:26px;font-weight:700;color:var(--ru);line-height:1.35}
+  .heard{font-size:14px;color:var(--muted);min-height:20px}
+  .heard b{color:var(--text)}
+  .answer{font-size:20px;font-weight:700;min-height:28px}
+  .answer.ok{color:var(--ok)} .answer.bad{color:var(--bad)}
+  .tr{font-size:13px;color:var(--muted)}
+  .controls{display:flex;gap:10px;justify-content:center;margin-top:22px;flex-wrap:wrap}
+  .btn{
+    border:none;border-radius:12px;font-weight:700;font-size:15px;
+    padding:14px 22px;cursor:pointer;
+  }
+  .btn.mic{background:var(--accent);color:#0b0e16;font-size:16px;padding:16px 30px}
+  .btn.mic.listening{background:var(--bad);color:#fff;animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.7}}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .progress{height:5px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:20px}
+  .progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+  .note{
+    margin-top:22px;color:var(--muted);font-size:13px;text-align:center;line-height:1.6;
+  }
+  .done{
+    text-align:center;padding:50px 20px;display:none;
+  }
+  .done h2{font-size:26px;margin-bottom:10px}
+  .done p{color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎤 Голосовые карточки</h1>
+    <p>Видишь русское слово → говоришь по-английски → проверка автоматически</p>
+  </header>
+
+  <div class="bar">
+    <button class="chip on" data-u="all">Все слова</button>
+    <button class="chip" data-u="2">Unit 2</button>
+    <button class="chip" data-u="4">Unit 4</button>
+    <button class="chip" id="shuffle">🔀 Перемешать</button>
+  </div>
+
+  <div class="stats">
+    <span>Карточка <b id="pos">1</b> / <b id="total">0</b></span>
+    <span class="ok">✓ <b id="good">0</b></span>
+    <span class="bad">✗ <b id="bad">0</b></span>
+  </div>
+
+  <div class="card" id="card">
+    <div class="unit" id="cUnit"></div>
+    <div class="ru" id="cRu"></div>
+    <div class="heard" id="cHeard"></div>
+    <div class="answer" id="cAns"></div>
+    <div class="tr" id="cTr"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn mic" id="mic">🎤 Сказать ответ</button>
+    <button class="btn ghost" id="show">Показать ответ</button>
+    <button class="btn ghost" id="next">Дальше →</button>
+  </div>
+
+  <div class="progress"><i id="bar"></i></div>
+
+  <div class="done" id="done">
+    <h2 id="doneTitle">Колода пройдена 🎉</h2>
+    <p id="doneText"></p>
+    <div class="controls" style="margin-top:20px">
+      <button class="btn mic" onclick="restart(false)">Ещё раз</button>
+      <button class="btn ghost" onclick="restart(true)">Только ошибки</button>
+    </div>
+  </div>
+
+  <p class="note">
+    Открывай в <b>Google Chrome</b> и разреши доступ к микрофону — он спросит только один раз.<br>
+    Включи микрофон кнопкой в начале, дальше он слушает сам: смотришь карточку и сразу говоришь ответ.<br>
+    Служебные слова (to, a, the) можно пропускать.
+  </p>
+</div>
+
+<script>
+const CARDS = [
+  // ---- Unit 2: verbs ----
+  {u:2, ru:"посещать (лекции)", en:"to attend lectures", tr:"[əˈtend]"},
+  {u:2, ru:"пропускать (лекции)", en:"to miss lectures", tr:"[mɪs]"},
+  {u:2, ru:"присуждать (степень)", en:"to award a degree", tr:"[əˈwɔːd]"},
+  {u:2, ru:"заполнять (бланк) / завершать (обучение)", en:"to complete", tr:"[kəmˈpliːt]"},
+  {u:2, ru:"проводить исследования", en:"to conduct research", tr:"[kənˈdʌkt rɪˈsɜːtʃ]"},
+  {u:2, ru:"защитить диссертацию", en:"to defend a thesis", tr:"[dɪˈfend]"},
+  {u:2, ru:"представить диссертацию", en:"to submit a thesis", tr:"[səbˈmɪt]"},
+  {u:2, ru:"записаться на курс / поступать в вуз", en:"to enrol", tr:"[ɪnˈrəʊl]"},
+  {u:2, ru:"поступать в университет", en:"to enter a university", tr:"[ˈentə]"},
+  {u:2, ru:"окончить учебное заведение", en:"to graduate from", tr:"[ˈɡrædʒuət]"},
+  {u:2, ru:"соответствовать требованиям / запросам", en:"to meet the needs / demands", tr:"[miːt]"},
+  {u:2, ru:"предоставлять", en:"to provide", tr:"[prəˈvaɪd]"},
+  {u:2, ru:"арендовать, снимать (жильё)", en:"to rent", tr:"[rent]"},
+  {u:2, ru:"сдать экзамен", en:"to pass an exam", tr:""},
+  {u:2, ru:"провалить экзамен", en:"to fail an exam", tr:""},
+  {u:2, ru:"пересдать экзамен", en:"to retake an exam", tr:""},
+  // ---- Unit 2: adjectives ----
+  {u:2, ru:"обязательный (предмет)", en:"compulsory", tr:"[kəmˈpʌlsərɪ]"},
+  {u:2, ru:"основной, базовый (предмет)", en:"core", tr:"[kɔː]"},
+  {u:2, ru:"факультативный, по выбору", en:"elective", tr:"[ɪˈlektɪv]"},
+  {u:2, ru:"на конкурсной основе (поступление)", en:"competitive", tr:"[kəmˈpetɪtɪv]"},
+  // ---- Unit 2: nouns ----
+  {u:2, ru:"успеваемость", en:"academic performance", tr:""},
+  {u:2, ru:"поступление, приём", en:"admission", tr:"[ədˈmɪʃən]"},
+  {u:2, ru:"абитуриент", en:"applicant", tr:"[ˈæplɪkənt]"},
+  {u:2, ru:"прикладная наука", en:"applied science", tr:""},
+  {u:2, ru:"ученичество, стажировка", en:"apprenticeship", tr:"[əˈprentɪʃɪp]"},
+  {u:2, ru:"курс переподготовки", en:"conversion course", tr:""},
+  {u:2, ru:"учебная программа", en:"curriculum", tr:"[kəˈrɪkjələm]"},
+  {u:2, ru:"дипломная, выпускная работа", en:"degree paper", tr:""},
+  {u:2, ru:"студенческое общежитие", en:"dormitory", tr:"[ˈdɔːmətrɪ]", alt:["dorm"]},
+  {u:2, ru:"дистанционная форма обучения", en:"e-learning", tr:"", alt:["correspondence course"]},
+  {u:2, ru:"колледж профессионального образования", en:"further education college", tr:"", alt:["vocational college","fe college"]},
+  {u:2, ru:"выпускные, итоговые экзамены", en:"final exams", tr:"", alt:["finals"]},
+  {u:2, ru:"выпускник", en:"graduate", tr:"[ˈɡrædʒuət]"},
+  {u:2, ru:"одногруппник", en:"groupmate", tr:"[ˈɡruːpmeɪt]"},
+  {u:2, ru:"практический опыт", en:"hands-on experience", tr:"", alt:["practical experience"]},
+  {u:2, ru:"высшее учебное заведение (вуз)", en:"higher education institution", tr:""},
+  {u:2, ru:"гуманитарные науки", en:"humanities", tr:"[hjuːˈmænətiz]"},
+  {u:2, ru:"рынок труда", en:"job market", tr:""},
+  {u:2, ru:"основной предмет, ведущее направление", en:"major", tr:"[ˈmeɪdʒə]"},
+  {u:2, ru:"вечерняя форма обучения", en:"part-time study", tr:""},
+  {u:2, ru:"дневная (очная) форма обучения", en:"full-time study", tr:""},
+  {u:2, ru:"требование", en:"requirement", tr:"[rɪˈkwaɪəmənt]"},
+  {u:2, ru:"комбинированное обучение (учёба + работа)", en:"sandwich course", tr:""},
+  {u:2, ru:"расписание", en:"schedule", tr:"[ˈʃedjuːl]"},
+  {u:2, ru:"стипендия", en:"scholarship", tr:"[ˈskɒləʃɪp]"},
+  {u:2, ru:"среднее общее образование", en:"secondary education", tr:""},
+  {u:2, ru:"семестр", en:"term", tr:"[tɜːm]"},
+  {u:2, ru:"плата за обучение", en:"tuition fees", tr:"[tjuːˈɪʃn fiːz]"},
+  {u:2, ru:"преподаватель-куратор", en:"tutor", tr:"[ˈtjuːtə]"},
+  {u:2, ru:"семинары-консультации с тьютором", en:"tutorials", tr:"[tjuːˈtɔːrɪəlz]"},
+  {u:2, ru:"ЕГЭ (Единый государственный экзамен)", en:"unified state exam", tr:"", alt:["uniform state exam"]},
+  {u:2, ru:"степень бакалавра", en:"bachelor's degree", tr:""},
+  {u:2, ru:"степень магистра", en:"master's degree", tr:""},
+  {u:2, ru:"степень доктора (кандидата) наук", en:"doctorate", tr:"", alt:["phd"]},
+  {u:2, ru:"степень младшего специалиста", en:"associate degree", tr:""},
+  {u:2, ru:"степень специалиста", en:"specialist degree", tr:""},
+  {u:2, ru:"бакалавриат", en:"undergraduate course", tr:"", alt:["undergraduate degree"]},
+  {u:2, ru:"магистратура", en:"graduate course", tr:"", alt:["graduate degree"]},
+  {u:2, ru:"аспирантура", en:"postgraduate course", tr:"", alt:["postgraduate degree"]},
+  // ---- Unit 4: verbs ----
+  {u:4, ru:"согласиться на стажировку", en:"to accept an apprenticeship", tr:""},
+  {u:4, ru:"участвовать в чём-либо, быть вовлечённым", en:"to be involved in something", tr:""},
+  {u:4, ru:"утверждать, заявлять", en:"to claim", tr:"[kleɪm]"},
+  {u:4, ru:"исследовать", en:"to explore", tr:"[ɪkˈsplɔː]"},
+  {u:4, ru:"привлекать внимание", en:"to generate attention", tr:""},
+  {u:4, ru:"чтить, почитать", en:"to honour", tr:"[ˈɒnə]"},
+  {u:4, ru:"изобретать", en:"to invent", tr:"[ɪnˈvent]"},
+  {u:4, ru:"поспевать за (чем-либо)", en:"to keep up with", tr:""},
+  {u:4, ru:"заложить основы", en:"to lay the foundations", tr:"", alt:["to lay the foundation"]},
+  {u:4, ru:"превосходить, опережать", en:"to outperform", tr:"[ˌaʊtpəˈfɔːm]"},
+  {u:4, ru:"проложить путь", en:"to pave the way", tr:""},
+  {u:4, ru:"прогнозировать, предсказывать", en:"to predict", tr:"[prɪˈdɪkt]"},
+  {u:4, ru:"приобрести права", en:"to purchase the rights", tr:""},
+  {u:4, ru:"выражать признание", en:"to recognize", tr:"[ˈrekəɡnaɪz]"},
+  {u:4, ru:"поделиться рецептом", en:"to share the recipe", tr:""},
+  {u:4, ru:"заниматься контрабандой", en:"to smuggle", tr:"[ˈsmʌɡl]"},
+  {u:4, ru:"взяться за дело, решить (проблему)", en:"to tackle", tr:"[ˈtækl]"},
+  {u:4, ru:"изнашиваться", en:"to wear down", tr:""},
+  // ---- Unit 4: adjectives ----
+  {u:4, ru:"доступный", en:"accessible", tr:"[əkˈsesəbl]"},
+  {u:4, ru:"существенный, необходимый", en:"essential", tr:"[ɪˈsenʃl]"},
+  {u:4, ru:"новаторский, совершающий прорыв", en:"groundbreaking", tr:"[ˈɡraʊndbreɪkɪŋ]"},
+  // ---- Unit 4: nouns ----
+  {u:4, ru:"достижение", en:"achievement", tr:"[əˈtʃiːvmənt]"},
+  {u:4, ru:"приложение, применение", en:"application", tr:"[ˌæplɪˈkeɪʃn]"},
+  {u:4, ru:"искусственный интеллект", en:"artificial intelligence", tr:""},
+  {u:4, ru:"конвейер", en:"assembly line", tr:""},
+  {u:4, ru:"попытка", en:"attempt", tr:"[əˈtempt]"},
+  {u:4, ru:"награда, премия", en:"award", tr:"[əˈwɔːd]"},
+  {u:4, ru:"прорыв", en:"breakthrough", tr:"[ˈbreɪkθruː]"},
+  {u:4, ru:"вклад", en:"contribution", tr:"[ˌkɒntrɪˈbjuːʃn]"},
+  {u:4, ru:"удобство; устройство", en:"convenience", tr:"[kənˈviːniəns]"},
+  {u:4, ru:"краеугольный камень, основа", en:"cornerstone", tr:"[ˈkɔːnəstəʊn]"},
+  {u:4, ru:"открытие", en:"discovery", tr:"[dɪˈskʌvərɪ]"},
+  {u:4, ru:"эффективность", en:"efficiency", tr:"[ɪˈfɪʃnsɪ]"},
+  {u:4, ru:"продуманная маркетинговая кампания", en:"elaborate marketing campaign", tr:""},
+  {u:4, ru:"двигатель", en:"engine", tr:"[ˈendʒɪn]"},
+  {u:4, ru:"предприятие", en:"enterprise", tr:"[ˈentəpraɪz]"},
+  {u:4, ru:"основатель", en:"founder", tr:"[ˈfaʊndə]"},
+  {u:4, ru:"высокотехнологичные функции безопасности", en:"high-tech security features", tr:""},
+  {u:4, ru:"влияние", en:"impact", tr:"[ˈɪmpækt]"},
+  {u:4, ru:"изобретение", en:"invention", tr:"[ɪnˈvenʃn]"},
+  {u:4, ru:"наследие", en:"legacy", tr:"[ˈleɡəsɪ]"},
+  {u:4, ru:"электрическая лампочка", en:"light bulb", tr:""},
+  {u:4, ru:"производственная мощь", en:"manufacturing might", tr:""},
+  {u:4, ru:"хранилище", en:"vault", tr:"[vɔːlt]"},
+  {u:4, ru:"транспортное средство", en:"vehicle", tr:"[ˈviːəkl]"},
+];
+
+let deck = [], idx = 0, good = 0, bad = 0, mistakes = [], filter = "all", answered = false;
+
+const $ = id => document.getElementById(id);
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, wantListening = false, micReady = false;
+
+// Разрешение на микрофон берём ОДИН раз при загрузке страницы
+async function ensureMic(){
+  if (micReady) return true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream.getTracks().forEach(t => t.stop()); // поток не нужен, нужно только разрешение
+    micReady = true;
+    return true;
+  } catch(e) {
+    $("cHeard").textContent = "Нет доступа к микрофону — разреши в Chrome";
+    return false;
+  }
+}
+window.addEventListener("load", ensureMic);
+
+if (SR) {
+  rec = new SR();
+  rec.lang = "en-US";
+  rec.continuous = true;      // не выключаем между карточками — не переспрашивает доступ
+  rec.interimResults = false;
+  rec.maxAlternatives = 5;
+  rec.onresult = e => {
+    const alts = [...e.results[e.results.length - 1]].map(r => r.transcript);
+    check(alts);
+  };
+  rec.onend = () => {
+    // Chrome сам глушит распознавание после паузы — перезапускаем молча
+    if (wantListening) { try { rec.start(); } catch(e){} }
+  };
+  rec.onerror = e => {
+    if (e.error === "not-allowed") {
+      wantListening = false;
+      $("mic").classList.remove("listening");
+      $("mic").textContent = "🎤 Сказать ответ";
+      $("cHeard").textContent = "Нет доступа к микрофону — разреши в Chrome";
+    }
+  };
+} else {
+  $("mic").disabled = true;
+  $("mic").textContent = "Нужен Google Chrome";
+}
+
+function norm(s){
+  return s.toLowerCase()
+    .replace(/['’]/g,"'")
+    .replace(/[^a-z' ]/g," ")
+    .replace(/\s+/g," ").trim();
+}
+const SKIP = new Set(["to","a","an","the","of","in","on","for","with","from","something","smb","smth"]);
+
+function keywords(ans){
+  return norm(ans).split(" ").filter(w => w && !SKIP.has(w));
+}
+
+function matches(transcript, card){
+  const t = norm(transcript);
+  const variants = [card.en, ...(card.alt||[])];
+  return variants.some(v => {
+    const ks = keywords(v);
+    if (!ks.length) return false;
+    // словоформы: совпадение по началу слова (graduate/graduated)
+    return ks.every(k => t.split(" ").some(w => w.startsWith(k.slice(0, Math.max(4, k.length-2)))));
+  });
+}
+
+function buildDeck(){
+  deck = CARDS.filter(c => filter==="all" || c.u===+filter);
+  idx = 0; good = 0; bad = 0; mistakes = [];
+  $("total").textContent = deck.length;
+  $("done").style.display = "none";
+  $("card").style.display = "flex";
+  render();
+}
+
+function render(){
+  if (idx >= deck.length) return finish();
+  const c = deck[idx];
+  answered = false;
+  $("cUnit").textContent = "Unit " + c.u;
+  $("cRu").textContent = c.ru;
+  $("cHeard").textContent = "";
+  $("cAns").textContent = "";
+  $("cAns").className = "answer";
+  $("cTr").textContent = "";
+  $("card").className = "card";
+  $("pos").textContent = idx + 1;
+  $("good").textContent = good;
+  $("bad").textContent = bad;
+  $("bar").style.width = (idx / deck.length * 100) + "%";
+}
+
+function check(alts){
+  if (idx >= deck.length || answered) return;
+  const c = deck[idx];
+  const said = alts[0];
+  $("cHeard").innerHTML = "Услышал: <b>«" + said + "»</b>";
+  const ok = alts.some(a => matches(a, c));
+  answered = true;
+  if (ok) {
+    good++;
+    $("cAns").textContent = "✓ Правильно!";
+    $("cAns").className = "answer ok";
+    $("cTr").textContent = c.en + "  " + c.tr;
+    $("card").classList.add("good");
+  } else {
+    bad++; mistakes.push(c);
+    $("cAns").textContent = "✗ Правильный ответ: " + c.en;
+    $("cAns").className = "answer bad";
+    $("cTr").textContent = c.tr;
+    $("card").classList.add("poor");
+  }
+  $("good").textContent = good;
+  $("bad").textContent = bad;
+  $("bar").style.width = ((idx+1) / deck.length * 100) + "%";
+}
+
+function finish(){
+  $("card").style.display = "none";
+  $("done").style.display = "block";
+  const pct = Math.round(good / (good + bad || 1) * 100);
+  $("doneTitle").textContent = good + bad === 0 ? "Колода пуста" : (pct >= 80 ? "Отлично! 🎉" : pct >= 60 ? "Неплохо, ещё чуть-чуть 💪" : "Надо повторить 📚");
+  $("doneText").textContent = "Правильно: " + good + " из " + (good+bad) + " (" + pct + "%)";
+  $("bar").style.width = "100%";
+}
+
+function restart(onlyMistakes){
+  if (onlyMistakes && mistakes.length) {
+    deck = mistakes; idx = 0; good = 0; bad = 0; mistakes = [];
+    $("total").textContent = deck.length;
+    $("done").style.display = "none";
+    $("card").style.display = "flex";
+    render();
+  } else buildDeck();
+}
+
+$("mic").onclick = async () => {
+  if (!rec) return;
+  if (wantListening) {
+    wantListening = false;
+    rec.stop();
+    $("mic").classList.remove("listening");
+    $("mic").textContent = "🎤 Включить микрофон";
+    return;
+  }
+  if (!(await ensureMic())) return;
+  wantListening = true;
+  try { rec.start(); } catch(e){}
+  $("mic").classList.add("listening");
+  $("mic").textContent = "🔴 Слушаю — просто говори";
+};
+$("show").onclick = () => {
+  if (idx >= deck.length) return;
+  const c = deck[idx];
+  $("cAns").textContent = c.en;
+  $("cAns").className = "answer";
+  $("cTr").textContent = c.tr;
+  if (!answered) { bad++; mistakes.push(c); answered = true;
+    $("bad").textContent = bad; }
+};
+$("next").onclick = () => { idx++; render(); };
+
+document.querySelectorAll("[data-u]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-u]").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  filter = b.dataset.u;
+  buildDeck();
+});
+$("shuffle").onclick = () => {
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  idx = 0; render();
+};
+
+buildDeck();
+</script>
+</body>
+</html>
